@@ -1,12 +1,12 @@
 from unittest.mock import ANY, patch
 
-from django.contrib.auth.hashers import is_password_usable
+from django.contrib.auth.hashers import is_password_usable, make_password
 from django.core.management import call_command
 from django.test import override_settings
 from graphene_django.utils.testing import GraphQLTestCase
 
 from catalog.models import StoreConfiguration
-from .models import DemoAccount
+from .models import CustomerAddress, DemoAccount
 
 
 class DemoAuthenticationTests(GraphQLTestCase):
@@ -361,3 +361,221 @@ class DemoAuthenticationTests(GraphQLTestCase):
             response.json()["data"]["configuration"]["webClientID"],
             "test-client.apps.googleusercontent.com",
         )
+
+
+class CustomerAddressTests(GraphQLTestCase):
+    GRAPHQL_URL = "/graphql"
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        with override_settings(DEBUG=True):
+            call_command("seed_demo_users")
+
+    def customer_headers(self):
+        response = self.query(
+            """
+            mutation {
+              login(
+                email: "demo-customer@enatega.com"
+                password: "123123"
+                type: "default"
+              ) {
+                token
+              }
+            }
+            """
+        )
+        self.assertResponseNoErrors(response)
+        token = response.json()["data"]["login"]["token"]
+        return {"Authorization": f"Bearer {token}"}
+
+    def address_mutation(self, field, address_input=None, address_id=None):
+        if field == "deleteAddress":
+            query = """
+            mutation DeleteAddress($id: ID!) {
+              deleteAddress(id: $id) {
+                addresses { _id label selected }
+              }
+            }
+            """
+            variables = {"id": address_id}
+        else:
+            query = """
+            mutation SaveAddress($addressInput: AddressInput!) {
+              createAddress(addressInput: $addressInput) {
+                addresses {
+                  _id label deliveryAddress details selected
+                  location { coordinates }
+                }
+              }
+            }
+            """
+            variables = {"addressInput": address_input}
+        if field == "editAddress":
+            query = query.replace("createAddress", "editAddress")
+        elif field == "selectAddress":
+            query = """
+            mutation SelectAddress($id: String!) {
+              selectAddress(id: $id) {
+                addresses { _id label selected }
+              }
+            }
+            """
+            variables = {"id": address_id}
+        return self.query(query, variables=variables, headers=self.customer_headers())
+
+    def test_customer_can_create_select_edit_and_delete_addresses(self):
+        first = self.address_mutation(
+            "createAddress",
+            {
+                "label": "Home",
+                "deliveryAddress": "1 Main Street",
+                "details": "Apartment 2",
+                "longitude": "-73.9857",
+                "latitude": "40.7484",
+            },
+        )
+        self.assertResponseNoErrors(first)
+        first_address = first.json()["data"]["createAddress"]["addresses"][0]
+        self.assertTrue(first_address["selected"])
+        self.assertEqual(first_address["location"]["coordinates"], [-73.9857, 40.7484])
+
+        second = self.address_mutation(
+            "createAddress",
+            {
+                "label": "Work",
+                "deliveryAddress": "2 Market Street",
+                "details": "Suite 5",
+                "longitude": "-73.98",
+                "latitude": "40.75",
+            },
+        )
+        self.assertResponseNoErrors(second)
+        addresses = second.json()["data"]["createAddress"]["addresses"]
+        first_id = first_address["_id"]
+        second_address = next(item for item in addresses if item["label"] == "Work")
+        second_id = second_address["_id"]
+        self.assertFalse(second_address["selected"])
+
+        selected = self.address_mutation("selectAddress", address_id=second_id)
+        self.assertResponseNoErrors(selected)
+        selected_addresses = selected.json()["data"]["selectAddress"]["addresses"]
+        self.assertEqual(
+            [item["_id"] for item in selected_addresses if item["selected"]],
+            [second_id],
+        )
+
+        edited = self.address_mutation(
+            "editAddress",
+            {
+                "_id": first_id,
+                "label": "Home",
+                "deliveryAddress": "3 Main Street",
+                "details": "Apartment 8",
+                "longitude": "-73.97",
+                "latitude": "40.76",
+            },
+        )
+        self.assertResponseNoErrors(edited)
+        edited_address = next(
+            item
+            for item in edited.json()["data"]["editAddress"]["addresses"]
+            if item["_id"] == first_id
+        )
+        self.assertEqual(edited_address["deliveryAddress"], "3 Main Street")
+        self.assertFalse(edited_address["selected"])
+
+        deleted = self.address_mutation("deleteAddress", address_id=second_id)
+        self.assertResponseNoErrors(deleted)
+        remaining = deleted.json()["data"]["deleteAddress"]["addresses"]
+        self.assertEqual(len(remaining), 1)
+        self.assertEqual(remaining[0]["_id"], first_id)
+        self.assertTrue(remaining[0]["selected"])
+
+        profile = self.query(
+            "{ profile { addresses { _id deliveryAddress selected } } }",
+            headers=self.customer_headers(),
+        )
+        self.assertResponseNoErrors(profile)
+        self.assertEqual(
+            profile.json()["data"]["profile"]["addresses"][0]["deliveryAddress"],
+            "3 Main Street",
+        )
+
+    def test_address_mutations_require_customer_authentication(self):
+        response = self.query(
+            """
+            mutation {
+              createAddress(addressInput: {
+                label: "Home"
+                deliveryAddress: "1 Main Street"
+                longitude: "-73"
+                latitude: "40"
+              }) {
+                _id
+              }
+            }
+            """
+        )
+        self.assertEqual(
+            response.json()["errors"][0]["extensions"]["code"], "UNAUTHENTICATED"
+        )
+
+    def test_address_coordinates_are_validated(self):
+        response = self.address_mutation(
+            "createAddress",
+            {
+                "label": "Home",
+                "deliveryAddress": "1 Main Street",
+                "longitude": "181",
+                "latitude": "40",
+            },
+        )
+        self.assertEqual(
+            response.json()["errors"][0]["extensions"]["code"], "BAD_USER_INPUT"
+        )
+        self.assertEqual(CustomerAddress.objects.count(), 0)
+
+    def test_address_ids_and_field_lengths_are_validated(self):
+        invalid_id = self.address_mutation("deleteAddress", address_id="not-a-uuid")
+        self.assertEqual(
+            invalid_id.json()["errors"][0]["extensions"]["code"], "BAD_USER_INPUT"
+        )
+
+        too_long = self.address_mutation(
+            "createAddress",
+            {
+                "label": "H" * 33,
+                "deliveryAddress": "1 Main Street",
+                "longitude": "-73",
+                "latitude": "40",
+            },
+        )
+        self.assertEqual(
+            too_long.json()["errors"][0]["extensions"]["code"], "BAD_USER_INPUT"
+        )
+        self.assertEqual(CustomerAddress.objects.count(), 0)
+
+    def test_customer_cannot_delete_another_accounts_address(self):
+        other_account = DemoAccount.objects.create(
+            identifier="other-customer@example.test",
+            role=DemoAccount.Role.CUSTOMER,
+            mode=DemoAccount.Mode.MULTI,
+            password_hash=make_password("Other@12345"),
+            name="Other Customer",
+        )
+        other_address = CustomerAddress.objects.create(
+            user=other_account,
+            label="Home",
+            delivery_address="Private address",
+            longitude="-73",
+            latitude="40",
+            selected=True,
+        )
+
+        response = self.address_mutation(
+            "deleteAddress", address_id=str(other_address.pk)
+        )
+        self.assertEqual(response.json()["errors"][0]["extensions"]["code"], "NOT_FOUND")
+        self.assertTrue(CustomerAddress.objects.filter(pk=other_address.pk).exists())

@@ -1,5 +1,7 @@
 from datetime import timedelta
+from decimal import Decimal, InvalidOperation
 import re
+from uuid import UUID
 
 import graphene
 from google.auth.exceptions import GoogleAuthError
@@ -17,7 +19,7 @@ from graphql import GraphQLError
 from catalog.models import StoreConfiguration
 from catalog.schema import CatalogQuery
 
-from .models import DemoAccount
+from .models import CustomerAddress, DemoAccount
 
 ACCESS_TOKEN_SALT = "enatega.local.access"
 REFRESH_TOKEN_SALT = "enatega.local.refresh"
@@ -59,6 +61,10 @@ class CustomerAddressLocationType(graphene.ObjectType):
 
 
 class CustomerAddressType(graphene.ObjectType):
+    id = graphene.ID(name="_id")
+    label = graphene.String()
+    details = graphene.String()
+    selected = graphene.Boolean()
     location = graphene.Field(CustomerAddressLocationType)
     delivery_address = graphene.String(name="deliveryAddress")
 
@@ -120,6 +126,29 @@ def _tokens(account):
     return token, token_expiration, refresh_token, refresh_expiration
 
 
+def _address_payload(address):
+    return {
+        "id": str(address.pk),
+        "label": address.label,
+        "details": address.details,
+        "delivery_address": address.delivery_address,
+        "location": {
+            "coordinates": [
+                float(address.longitude),
+                float(address.latitude),
+            ]
+        },
+        "selected": address.selected,
+    }
+
+
+def _customer_addresses(account):
+    return [
+        _address_payload(address)
+        for address in account.addresses.all()
+    ]
+
+
 def _login_payload(account):
     token, token_expiration, refresh_token, refresh_expiration = _tokens(account)
     return {
@@ -141,7 +170,9 @@ def _login_payload(account):
         "picture": account.picture,
         "name": account.name,
         "phone": account.phone,
-        "addresses": [],
+        "addresses": _customer_addresses(account)
+        if account.role == DemoAccount.Role.CUSTOMER
+        else [],
         "is_active": account.is_active,
         "is_new_user": False,
     }
@@ -311,19 +342,231 @@ class Query(CatalogQuery, graphene.ObjectType):
             raise GraphQLError(
                 "Authentication required", extensions={"code": "UNAUTHENTICATED"}
             )
-        return {
-            "id": str(account.pk),
-            "name": account.name,
-            "phone": account.phone,
-            "phone_is_verified": account.phone_is_verified,
-            "email": account.identifier if "@" in account.identifier else "",
-            "email_is_verified": account.email_is_verified,
-            "notification_token": account.notification_token,
-            "is_order_notification": account.is_order_notification,
-            "is_offer_notification": account.is_offer_notification,
-            "addresses": [],
-            "favourite": [],
-        }
+        return _profile_payload(account)
+
+
+class AddressInput(graphene.InputObjectType):
+    id = graphene.ID(name="_id")
+    label = graphene.String(required=True)
+    delivery_address = graphene.String(required=True, name="deliveryAddress")
+    details = graphene.String()
+    longitude = graphene.String(required=True)
+    latitude = graphene.String(required=True)
+
+
+def _customer_for_address_mutation(info):
+    account = _account_from_request(info.context)
+    if not account or account.role != DemoAccount.Role.CUSTOMER:
+        raise GraphQLError(
+            "Authentication required",
+            extensions={"code": "UNAUTHENTICATED"},
+        )
+    return account
+
+
+def _address_coordinates(address_input):
+    try:
+        longitude = Decimal(address_input.longitude)
+        latitude = Decimal(address_input.latitude)
+    except (InvalidOperation, TypeError, ValueError) as error:
+        raise GraphQLError(
+            "Address coordinates must be valid numbers.",
+            extensions={"code": "BAD_USER_INPUT"},
+        ) from error
+
+    if (
+        not longitude.is_finite()
+        or not latitude.is_finite()
+        or not -180 <= longitude <= 180
+        or not -90 <= latitude <= 90
+    ):
+        raise GraphQLError(
+            "Address coordinates are outside the valid range.",
+            extensions={"code": "BAD_USER_INPUT"},
+        )
+    return longitude, latitude
+
+
+def _address_id(value):
+    try:
+        return UUID(str(value))
+    except (AttributeError, TypeError, ValueError) as error:
+        raise GraphQLError(
+            "Address ID must be a valid UUID.",
+            extensions={"code": "BAD_USER_INPUT"},
+        ) from error
+
+
+def _address_fields(address_input):
+    label = (address_input.label or "").strip()
+    delivery_address = (address_input.delivery_address or "").strip()
+    details = (address_input.details or "").strip()
+    if not label or not delivery_address:
+        raise GraphQLError(
+            "Address label and delivery address are required.",
+            extensions={"code": "BAD_USER_INPUT"},
+        )
+    if len(label) > 32 or len(delivery_address) > 500 or len(details) > 255:
+        raise GraphQLError(
+            "Address fields exceed their maximum allowed length.",
+            extensions={"code": "BAD_USER_INPUT"},
+        )
+    return label, delivery_address, details
+
+
+def _profile_payload(account):
+    return {
+        "id": str(account.pk),
+        "name": account.name,
+        "phone": account.phone,
+        "phone_is_verified": account.phone_is_verified,
+        "email": account.identifier if "@" in account.identifier else "",
+        "email_is_verified": account.email_is_verified,
+        "notification_token": account.notification_token,
+        "is_order_notification": account.is_order_notification,
+        "is_offer_notification": account.is_offer_notification,
+        "addresses": _customer_addresses(account),
+        "favourite": [],
+    }
+
+
+class CreateAddress(graphene.Mutation):
+    class Arguments:
+        address_input = AddressInput(required=True, name="addressInput")
+
+    Output = CustomerProfileType
+
+    @staticmethod
+    def mutate(_root, info, address_input):
+        account = _customer_for_address_mutation(info)
+        longitude, latitude = _address_coordinates(address_input)
+        label, delivery_address, details = _address_fields(address_input)
+
+        with transaction.atomic():
+            account = DemoAccount.objects.select_for_update().get(pk=account.pk)
+            has_selected_address = account.addresses.filter(selected=True).exists()
+            CustomerAddress.objects.create(
+                user=account,
+                label=label,
+                delivery_address=delivery_address,
+                details=details,
+                longitude=longitude,
+                latitude=latitude,
+                selected=not has_selected_address,
+            )
+        return _profile_payload(account)
+
+
+class EditAddress(graphene.Mutation):
+    class Arguments:
+        address_input = AddressInput(required=True, name="addressInput")
+
+    Output = CustomerProfileType
+
+    @staticmethod
+    def mutate(_root, info, address_input):
+        account = _customer_for_address_mutation(info)
+        address_id = address_input.id
+        if not address_id:
+            raise GraphQLError(
+                "Address ID is required.",
+                extensions={"code": "BAD_USER_INPUT"},
+            )
+        address_id = _address_id(address_id)
+        longitude, latitude = _address_coordinates(address_input)
+        label, delivery_address, details = _address_fields(address_input)
+
+        with transaction.atomic():
+            account = DemoAccount.objects.select_for_update().get(pk=account.pk)
+            address = (
+                CustomerAddress.objects.select_for_update()
+                .filter(pk=address_id, user=account)
+                .first()
+            )
+            if address is None:
+                raise GraphQLError(
+                    "Address not found.",
+                    extensions={"code": "NOT_FOUND"},
+                )
+            address.label = label
+            address.delivery_address = delivery_address
+            address.details = details
+            address.longitude = longitude
+            address.latitude = latitude
+            address.save(
+                update_fields=[
+                    "label",
+                    "delivery_address",
+                    "details",
+                    "longitude",
+                    "latitude",
+                    "updated_at",
+                ]
+            )
+        return _profile_payload(account)
+
+
+class DeleteAddress(graphene.Mutation):
+    class Arguments:
+        id = graphene.ID(required=True)
+
+    Output = CustomerProfileType
+
+    @staticmethod
+    def mutate(_root, info, id):
+        account = _customer_for_address_mutation(info)
+        address_id = _address_id(id)
+        with transaction.atomic():
+            account = DemoAccount.objects.select_for_update().get(pk=account.pk)
+            address = (
+                CustomerAddress.objects.select_for_update()
+                .filter(pk=address_id, user=account)
+                .first()
+            )
+            if address is None:
+                raise GraphQLError(
+                    "Address not found.",
+                    extensions={"code": "NOT_FOUND"},
+                )
+            was_selected = address.selected
+            address.delete()
+            if was_selected:
+                replacement = account.addresses.order_by("-created_at").first()
+                if replacement:
+                    replacement.selected = True
+                    replacement.save(update_fields=["selected", "updated_at"])
+        return _profile_payload(account)
+
+
+class SelectAddress(graphene.Mutation):
+    class Arguments:
+        id = graphene.String(required=True)
+
+    Output = CustomerProfileType
+
+    @staticmethod
+    def mutate(_root, info, id):
+        account = _customer_for_address_mutation(info)
+        address_id = _address_id(id)
+        with transaction.atomic():
+            account = DemoAccount.objects.select_for_update().get(pk=account.pk)
+            address = (
+                CustomerAddress.objects.select_for_update()
+                .filter(pk=address_id, user=account)
+                .first()
+            )
+            if address is None:
+                raise GraphQLError(
+                    "Address not found.",
+                    extensions={"code": "NOT_FOUND"},
+                )
+            account.addresses.filter(selected=True).exclude(pk=address.pk).update(
+                selected=False
+            )
+            if not address.selected:
+                address.selected = True
+                address.save(update_fields=["selected", "updated_at"])
+        return _profile_payload(account)
 
 
 class OwnerLogin(graphene.Mutation):
@@ -611,6 +854,10 @@ class Mutation(graphene.ObjectType):
     email_exist = EmailExist.Field()
     phone_exist = PhoneExist.Field()
     metrics_general = MetricsGeneral.Field()
+    create_address = CreateAddress.Field()
+    edit_address = EditAddress.Field()
+    delete_address = DeleteAddress.Field()
+    select_address = SelectAddress.Field()
 
 
 schema = graphene.Schema(query=Query, mutation=Mutation)
