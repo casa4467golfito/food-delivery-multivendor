@@ -3,7 +3,7 @@ import { useLazyQuery, useQuery } from "@apollo/client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  SINGLE_VENDOR_CATEGORIES,
+  SINGLE_VENDOR_DISCOVERY,
   SINGLE_VENDOR_SEARCH,
 } from "@/lib/api/graphql/single-vendor";
 import SingleVendorProductSection from "./ProductSection";
@@ -16,7 +16,9 @@ import SingleVendorEmptyState from "./EmptyState";
 export default function SingleVendorBrowse() {
   const t = useTranslations();
   const [term, setTerm] = useState("");
-  const categories = useQuery(SINGLE_VENDOR_CATEGORIES);
+  const categories = useQuery(SINGLE_VENDOR_DISCOVERY, {
+    variables: { previewLimit: 50, dealLimit: 1 },
+  });
   const [search, result] = useLazyQuery(SINGLE_VENDOR_SEARCH);
   useEffect(() => {
     const timeout = window.setTimeout(() => {
@@ -56,7 +58,7 @@ export default function SingleVendorBrowse() {
     result.data?.searchSingleVendorFoods?.items,
   );
   const categoryItems =
-    categories.data?.getRestaurantCategoriesSingleVendor ?? [];
+    categories.data?.singleVendorDiscovery?.categories ?? [];
 
   return (
     <div className="pb-12">

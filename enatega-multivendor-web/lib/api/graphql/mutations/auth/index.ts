@@ -10,8 +10,8 @@ export const LOGIN = gql`
     $name: String
     $notificationToken: String
     $isActive: Boolean
-    ) {
-      login(
+  ) {
+    login(
       type: $type
       email: $email
       password: $password
@@ -20,11 +20,11 @@ export const LOGIN = gql`
       name: $name
       notificationToken: $notificationToken
       isActive: $isActive
-      ) {
-        userId
-        token
-        tokenExpiration
-        name
+    ) {
+      userId
+      token
+      tokenExpiration
+      name
       phone
       phoneIsVerified
       email
@@ -45,13 +45,17 @@ export const LOGIN = gql`
 
 export const EMAIL_EXISTS = gql`
   mutation EmailExist($email: String!) {
-    emailExist(email: $email)
+    emailExist(email: $email) {
+      _id
+    }
   }
 `;
 
 export const PHONE_EXISTS = gql`
   mutation PhoneExist($phone: String!) {
-    phoneExist(phone: $phone)
+    phoneExist(phone: $phone) {
+      _id
+    }
   }
 `;
 
@@ -100,7 +104,9 @@ export const CREATE_USER = gql`
     $notificationToken: String
     $appleId: String
     $emailIsVerified: Boolean
+    $phoneIsVerified: Boolean
     $isPhoneExists: Boolean
+    $mode: String
     ) {
       createUser(
       userInput: {
@@ -111,7 +117,9 @@ export const CREATE_USER = gql`
         notificationToken: $notificationToken
         appleId: $appleId
         emailIsVerified: $emailIsVerified
+        phoneIsVerified: $phoneIsVerified
         isPhoneExists: $isPhoneExists
+        mode: $mode
       }
       ) {
       userId

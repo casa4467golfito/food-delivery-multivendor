@@ -89,6 +89,8 @@ export default function EmailVerification({
       isPhoneExists: formData?.isPhoneExists || false,
     });
 
+    if (!userData?.userId) return;
+
     setStoredOtp("");
     setEmailOtp("");
 

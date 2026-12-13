@@ -20,6 +20,16 @@ Or:
 npm run android
 ```
 
+### Physical Android device
+
+The customer app is not compatible with Expo Go. Install the Enatega development APK, then start Metro from this folder:
+
+```bash
+npm start -- --dev-client --lan
+```
+
+Open the QR code with the installed Enatega app, or enter the `exp://` URL printed by Expo in its development launcher. The phone and computer must be on the same network. If the LAN connection is blocked, try `npx expo start --dev-client --tunnel`.
+
 ## Important
 
 - This is not an Expo Go project

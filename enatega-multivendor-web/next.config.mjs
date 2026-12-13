@@ -1,6 +1,7 @@
 import createNextIntlPlugin from "next-intl/plugin";
 
 const withNextIntl = createNextIntlPlugin();
+const isDevelopment = process.env.NODE_ENV !== "production";
 
 const configuredApiImagePatterns = [
   process.env.NEXT_PUBLIC_SERVER_URL,
@@ -26,6 +27,31 @@ const configuredApiImagePatterns = [
   })
   .filter(Boolean);
 
+const configuredApiConnectSources = isDevelopment
+  ? [
+      process.env.NEXT_PUBLIC_SERVER_URL,
+      process.env.NEXT_PUBLIC_WS_SERVER_URL,
+      process.env.NEXT_PUBLIC_SINGLE_VENDOR_SERVER_URL,
+      process.env.NEXT_PUBLIC_SINGLE_VENDOR_WS_SERVER_URL,
+      process.env.NEXT_PUBLIC_SINGLE_VENDOR_REST_URL,
+    ]
+      .map((value) => {
+        if (!value) return null;
+
+        try {
+          const url = new URL(value);
+          if (!["http:", "https:", "ws:", "wss:"].includes(url.protocol)) {
+            return null;
+          }
+          return url.origin;
+        } catch {
+          return null;
+        }
+      })
+      .filter(Boolean)
+      .filter((source, index, sources) => sources.indexOf(source) === index)
+  : [];
+
 const contentSecurityPolicy = [
   "default-src 'self'",
   "base-uri 'self'",
@@ -36,10 +62,10 @@ const contentSecurityPolicy = [
   "font-src 'self' data: https:",
   "style-src 'self' 'unsafe-inline' https:",
   "script-src 'self' 'unsafe-inline' 'unsafe-eval' https:",
-  "connect-src 'self' https: wss: ws:",
+  `connect-src 'self' https: wss: ws: ${configuredApiConnectSources.join(" ")}`,
   "frame-src 'self' https:",
   "media-src 'self' data: blob: https:",
-  "upgrade-insecure-requests",
+  ...(!isDevelopment ? ["upgrade-insecure-requests"] : []),
 ].join("; ");
 
 /** @type {import('next').NextConfig} */

@@ -51,6 +51,15 @@ function requireBaseUrl(value: string | undefined, name: string): string {
   return `${normalized}/`;
 }
 
+function assertJsonResponse(response: Response): void {
+  const contentType = response.headers.get('content-type') ?? '';
+  if (!contentType.toLowerCase().includes('json')) {
+    throw new Error(
+      `The GraphQL endpoint returned ${contentType || 'an unknown content type'} (HTTP ${response.status}); expected JSON. Check NEXT_PUBLIC_SERVER_URL and make sure the Django API is running.`
+    );
+  }
+}
+
 type GraphQLErrorLike = {
   message?: string;
   extensions?: { code?: string };
@@ -176,6 +185,7 @@ async function fetchMetricsToken(serverUrl?: string): Promise<string | null> {
         }),
       });
 
+      assertJsonResponse(response);
       const result = await response.json();
       if (!response.ok || isGraphQLResponseError(result)) {
         const message = isGraphQLResponseError(result)
@@ -240,6 +250,7 @@ async function refreshAccessToken(serverUrl?: string): Promise<string | null> {
           }),
         });
 
+        assertJsonResponse(response);
         return {
           response,
           result: await response.json(),

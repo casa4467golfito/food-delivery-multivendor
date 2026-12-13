@@ -59,7 +59,7 @@ export default function LoginWithEmail({
     if (emailExists) {
       showToast({
         type: "success",
-        title: t("Login"),
+        title: t("login_success"),
         message: t("Got_your_account_please_enter_your_password"),
       });
       return handleChangePanel(7); // go to password
@@ -86,7 +86,7 @@ export default function LoginWithEmail({
         <div className="relative w-full">
           <FiMail className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 pointer-events-none" />
           <CustomTextField
-            value={formData?.email}
+            value={formData?.email ?? ""}
             showLabel={false}
             name="email"
             type="text"

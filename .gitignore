@@ -73,3 +73,11 @@ enatega-multivendor-app/.env
 goodbite-multivendor-app
 **/*service-account*.json
 **/serviceAccountKey*.json
+backend/.env
+backend/.venv/
+backend/*.sqlite3
+backend/__pycache__/
+backend/**/__pycache__/
+**/.env.local
+credenciales.txt
+/apks/

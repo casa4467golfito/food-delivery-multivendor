@@ -56,7 +56,7 @@ export default function SignUpWithEmail({
   // Validation
   const validatePassword = (password: string) => {
     const strongPasswordRegex =
-      /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{6,}$/;
+      /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[.@$!%*?&])[A-Za-z\d.@$!%*?&]{6,}$/;
     return strongPasswordRegex.test(password);
   };
 
@@ -172,16 +172,16 @@ export default function SignUpWithEmail({
           isPhoneExists: isPhoneExists,
         });
 
+        if (!userData?.userId) return;
+
         handleChangePanel(0);
         setIsAuthModalVisible(false);
 
-        if (userData) {
-          showToast({
-            type: "success",
-            title: t("register_label"),
-            message: t("successfully_registered_your_account_message"),
-          });
-        }
+        showToast({
+          type: "success",
+          title: t("register_label"),
+          message: t("successfully_registered_your_account_message"),
+        });
       }
     } catch (err) {
       const error = err as ApolloError;

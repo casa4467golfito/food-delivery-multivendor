@@ -299,17 +299,18 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
       setIsLoading(false);
       setRefetchProfileData(true);
     }
-  }, [mutateLogin, router, setAuthToken, showToast, t]);
+  }, [isSingleVendor, mutateLogin, router, setAuthToken, showToast, t]);
 
   const handleCreateUser = useCallback(async (
     user: ICreateUserArguments
-  ): Promise<ICreateUserData> => {
+  ): Promise<ICreateUserData | null> => {
     try {
       setIsLoading(true);
       const userData = await createUser({
         variables: {
           ...user,
           isPhoneExists: user.isPhoneExists,
+          mode: user.mode ?? (isSingleVendor ? "SINGLE" : "MULTI"),
         },
       });
       if (userData.data?.createUser && userData.data.createUser.userId) {
@@ -344,11 +345,6 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
           picture,
           userTypeId,
         }));
-        showToast({
-          type: "success",
-          title: t("create_user_label"),
-          message: t("registration_success"),
-        });
         setAuthTokens({
           userId: userData.data.createUser.userId,
           token: userData.data.createUser.token,
@@ -357,23 +353,28 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
         });
         return userData.data.createUser as ICreateUserData;
       } else {
-        return {} as ICreateUserData;
+        throw new Error(t("an_error_occurred_while_registering_message"));
       }
     } catch (err) {
-      const error = err as ApolloError;
-      console.error("An error occured while creating the user", error);
+      console.error("An error occurred while creating the user", err);
+      const errorMessage =
+        err instanceof ApolloError
+          ? err.graphQLErrors[0]?.message || err.message
+          : err instanceof Error
+            ? err.message
+            : t("an_error_occurred_while_registering_message");
       showToast({
         type: "error",
         title: t("create_user_label"),
-        message: t("phone_number_already_associated_with_different_account"),
+        message: errorMessage,
         duration: 3000
       });
-      return {} as ICreateUserData;
+      return null;
     } finally {
       setIsLoading(false);
       setRefetchProfileData(true);
     }
-  }, [createUser, showToast, t]);
+  }, [createUser, isSingleVendor, showToast, t]);
   const [fetchProfile] = useLazyQuery(GET_USER_PROFILE, {
     fetchPolicy: "cache-and-network",
   });

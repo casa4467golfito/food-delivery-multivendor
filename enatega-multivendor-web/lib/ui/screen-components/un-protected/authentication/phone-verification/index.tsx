@@ -74,8 +74,11 @@ export default function PhoneVerification({
         phone: formData?.phone,
         name: formData?.name,
         password: formData?.password,
+        phoneIsVerified: true,
         isPhoneExists: formData?.isPhoneExists,
       });
+
+      if (!userData?.userId) return;
 
       if (!userData.phoneIsVerified) {
         await updateUser({

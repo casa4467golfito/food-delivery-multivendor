@@ -14,6 +14,11 @@ export const metadata = {
   },
 };
 
+export const viewport = {
+  width: 'device-width',
+  initialScale: 1,
+};
+
 export default async function RootLayout({
   children,
 }: {
@@ -36,7 +41,7 @@ export default async function RootLayout({
           `}
         </Script>
       </head>
-      <body>
+      <body className="flex flex-col flex-wrap">
         <ThemeProvider attribute={'class'}>
           <IntlProvider locale={locale} messages={messages}>
             {children}

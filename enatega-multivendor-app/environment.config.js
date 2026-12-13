@@ -101,6 +101,18 @@ const getEnvironmentConfig = (env, mode = APP_MODES.MULTI) => {
 
   return {
     ...MULTI_ENV_CONFIG[environment],
+    GRAPHQL_URL:
+      process.env.EXPO_PUBLIC_GRAPHQL_URL ??
+      MULTI_ENV_CONFIG[environment].GRAPHQL_URL,
+    WS_GRAPHQL_URL:
+      process.env.EXPO_PUBLIC_WS_GRAPHQL_URL ??
+      MULTI_ENV_CONFIG[environment].WS_GRAPHQL_URL,
+    SERVER_URL:
+      process.env.EXPO_PUBLIC_SERVER_URL ??
+      MULTI_ENV_CONFIG[environment].SERVER_URL,
+    SERVER_REST_URL:
+      process.env.EXPO_PUBLIC_REST_URL ??
+      MULTI_ENV_CONFIG[environment].SERVER_REST_URL,
     PUBLIC_ACCESS_REQUIRED: true,
     SINGLE_VENDOR_ENABLED: getSingleVendorConfig().SINGLE_VENDOR_ENABLED
   }

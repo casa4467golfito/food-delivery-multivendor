@@ -82,7 +82,9 @@ export interface IAuthContextProps {
   sendOtpToEmailAddress: { (email: string, type?: string): Promise<void> };
   sendOtpToPhoneNumber: { (phone: string): Promise<void> };
   handleForgotPassword: (email: string) => Promise<void>;
-  handleCreateUser: (user: ICreateUserArguments) => Promise<ICreateUserData>;
+  handleCreateUser: (
+    user: ICreateUserArguments
+  ) => Promise<ICreateUserData | null>;
   isRegistering: boolean;
   setIsRegistering: Dispatch<SetStateAction<boolean>>;
   isLoading: boolean;
@@ -101,12 +103,10 @@ export interface ILoginProfile {
   email?: string;
   emailIsVerified?: boolean;
   picture?: string;
-  addresses?: {
-    location?: {
-      coordinates?: string[];
-    };
+  addresses?: Array<{
+    location?: Point;
     deliveryAddress?: string;
-  };
+  }>;
   isNewUser?: boolean;
   userTypeId?: string;
   isActive?: boolean;
@@ -116,10 +116,10 @@ export interface ILoginProfileResponse {
 }
 
 export interface IPhoneExistsResponse {
-  phoneExist: boolean;
+  phoneExist: { _id?: string } | null;
 }
 export interface IEmailExistsResponse {
-  emailExist: boolean;
+  emailExist: { _id?: string } | null;
 }
 
 export interface ISendOtpToPhoneResponse {
@@ -194,7 +194,9 @@ export interface ICreateUserArguments {
   notificationToken?: string;
   appleId?: string;
   emailIsVerified?: boolean; // optional, can be undefined
+  phoneIsVerified?: boolean;
   isPhoneExists?: boolean;
+  mode?: "SINGLE" | "MULTI";
 }
 export interface IVerificationEmailForChangePasswordProps {
   handleSubmitAfterVerification: () => void;

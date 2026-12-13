@@ -35,6 +35,7 @@ export default function CustomPasswordTextField({
         footer={feedback ? <PasswordFeedback /> : null}
         
         {...props}
+        value={props.value ?? ""}
       />
     </div>
   ) : (

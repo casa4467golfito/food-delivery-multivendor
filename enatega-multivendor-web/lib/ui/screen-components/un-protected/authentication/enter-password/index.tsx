@@ -79,8 +79,8 @@ export default function EnterPassword({
         setIsAuthModalVisible(false);
         showToast({
           type: "success",
-          title: t("Login"),
-          message: t("You have logged in successfully"),
+          title: t("login_success"),
+          message: t("login_success_message"),
         });
       }
     }

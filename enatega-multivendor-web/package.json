@@ -13,7 +13,7 @@
     "start": "next start",
     "lint": "eslint .",
     "prettier": "prettier --write .",
-    "prepare": "husky",
+    "prepare": "node ../scripts/prepare-husky.js",
     "cy:open": "cypress open",
     "cy:run": "cypress run",
     "test": "vitest run",

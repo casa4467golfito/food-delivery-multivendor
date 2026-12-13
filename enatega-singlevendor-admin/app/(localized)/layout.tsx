@@ -42,26 +42,19 @@ export default function RootLayout({
   };
 
   return (
-    <html lang="en">
-      <head>
-        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <FontawesomeConfig />
-      </head>
-      <body className={'flex flex-col flex-wrap'}>
-        <PrimeReactProvider value={value}>
-          <ApolloProvider client={client}>
-            <ConfigurationProvider>
-              <LayoutProvider>
-                <UserProvider>
-                  <SidebarProvider>
-                    <ToastProvider>{children}</ToastProvider>
-                  </SidebarProvider>
-                </UserProvider>
-              </LayoutProvider>
-            </ConfigurationProvider>
-          </ApolloProvider>
-        </PrimeReactProvider>
-      </body>
-    </html>
+    <PrimeReactProvider value={value}>
+      <FontawesomeConfig />
+      <ApolloProvider client={client}>
+        <ConfigurationProvider>
+          <LayoutProvider>
+            <UserProvider>
+              <SidebarProvider>
+                <ToastProvider>{children}</ToastProvider>
+              </SidebarProvider>
+            </UserProvider>
+          </LayoutProvider>
+        </ConfigurationProvider>
+      </ApolloProvider>
+    </PrimeReactProvider>
   );
 }

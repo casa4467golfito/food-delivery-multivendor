@@ -45,6 +45,15 @@ function getOperationMode(
   return operation.getContext().appMode ?? fallbackMode;
 }
 
+function assertJsonResponse(response: Response): void {
+  const contentType = response.headers.get("content-type") ?? "";
+  if (!contentType.toLowerCase().includes("json")) {
+    throw new Error(
+      `The GraphQL endpoint returned ${contentType || "an unknown content type"} (HTTP ${response.status}); expected JSON. Check NEXT_PUBLIC_SERVER_URL and make sure the Django API is running.`,
+    );
+  }
+}
+
 function handleInvalidSession(mode: AppMode): void {
   if (typeof window === "undefined" || isAuthRedirecting) return;
   isAuthRedirecting = true;
@@ -72,6 +81,7 @@ async function fetchMetricsToken(
         }),
       });
 
+      assertJsonResponse(response);
       const result = await response.json();
       if (result.data?.metricsGeneral) {
         const { experience, hehe } = result.data.metricsGeneral;
@@ -209,6 +219,7 @@ function createApolloClient(
         userId: userId ?? "",
         isAuth: !!token,
         "X-Client-Type": "web",
+        "X-App-Mode": operationMode,
       },
     });
   };

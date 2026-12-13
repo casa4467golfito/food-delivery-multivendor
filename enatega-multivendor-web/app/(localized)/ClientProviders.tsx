@@ -36,14 +36,18 @@ function ModeProviders({
       hasRegistered.current = true;
 
       navigator.serviceWorker
-        .register("/sw.js")
+        .register("/firebase-messaging-sw.js")
         .then((registration) => registration.update())
         .catch((error) => {
           console.error("Service worker registration failed:", error);
         });
     };
 
-    window.addEventListener("load", registerServiceWorker, { once: true });
+    if (document.readyState === "complete") {
+      registerServiceWorker();
+    } else {
+      window.addEventListener("load", registerServiceWorker, { once: true });
+    }
 
     return () => {
       window.removeEventListener("load", registerServiceWorker);
