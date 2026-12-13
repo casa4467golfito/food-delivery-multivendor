@@ -71,7 +71,8 @@ goto launch
 set "APP_DIR=enatega-multivendor-store"
 set "APP_NAME=Aplicacion de tienda"
 set "APP_RUNTIME_BIN=expo.cmd"
-set "START_COMMAND=npm start -- --dev-client --lan"
+set "START_COMMAND=npm start -- --dev-client --tunnel --clear --port 8082"
+set "APP_CONNECTION_MODE=tunnel"
 set "APP_URL="
 goto launch
 
@@ -80,6 +81,7 @@ set "APP_DIR=enatega-multivendor-app"
 set "APP_NAME=App de cliente"
 set "APP_RUNTIME_BIN=expo.cmd"
 set "START_COMMAND=npm start -- --dev-client --lan"
+set "APP_CONNECTION_MODE=lan"
 set "APP_URL="
 goto launch
 
@@ -88,6 +90,7 @@ set "APP_DIR=enatega-multivendor-rider"
 set "APP_NAME=App de repartidor"
 set "APP_RUNTIME_BIN=expo.cmd"
 set "START_COMMAND=npm start -- --dev-client --lan"
+set "APP_CONNECTION_MODE=lan"
 set "APP_URL="
 goto launch
 
@@ -117,31 +120,44 @@ if not exist "%~dp0%APP_DIR%\package.json" (
 
 pushd "%~dp0%APP_DIR%"
 
-if not exist "node_modules\.bin\%APP_RUNTIME_BIN%" (
-    echo.
-    echo Faltan dependencias para %APP_NAME%.
-    choice /C SN /N /M "Deseas instalarlas ahora con npm ci? [S/N] "
-    if errorlevel 2 (
-        popd
-        goto menu
-    )
-    call npm ci
-    if errorlevel 1 (
-        echo.
-        echo No se pudieron instalar las dependencias.
-        popd
-        pause
-        goto menu
-    )
+if exist "node_modules\.bin\%APP_RUNTIME_BIN%" goto check_extra_dependency
+goto install_app_dependencies
+
+:check_extra_dependency
+if /I not "%APP_DIR%"=="enatega-multivendor-store" goto dependencies_ready
+if exist "node_modules\@expo\ngrok" goto dependencies_ready
+
+:install_app_dependencies
+echo.
+echo Faltan dependencias para %APP_NAME%.
+choice /C SN /N /M "Deseas instalarlas ahora con npm ci? [S/N] "
+if errorlevel 2 (
+    popd
+    goto menu
 )
+call npm ci
+if errorlevel 1 (
+    echo.
+    echo No se pudieron instalar las dependencias.
+    popd
+    pause
+    goto menu
+)
+
+:dependencies_ready
 
 if defined APP_URL goto launch_web
 
 echo.
 echo Iniciando %APP_NAME%...
 if not defined APP_URL (
-    echo Abre el QR o la URL exp:// que aparezca en esta ventana con la app Enatega instalada.
-    echo Expo Go no es compatible. El telefono y este equipo deben estar en la misma red.
+    echo Abre el QR o la URL que aparezca en esta ventana con la app Enatega instalada.
+    echo Expo Go no es compatible; manten abierta esta ventana mientras uses la app.
+    if /I "%APP_CONNECTION_MODE%"=="tunnel" (
+        echo La conexion usa un tunel; el telefono y este equipo necesitan internet.
+    ) else (
+        echo La conexion LAN requiere que el telefono y este equipo esten en la misma red.
+    )
 )
 echo Para detenerlo, presiona Ctrl+C.
 echo.

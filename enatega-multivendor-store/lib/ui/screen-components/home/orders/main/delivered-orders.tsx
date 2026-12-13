@@ -13,11 +13,11 @@ import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 
 // Hook
 import { useApptheme } from "@/lib/context/theme.context";
+import useSafeKeepAwake from "@/lib/hooks/useSafeKeepAwake";
 import useOrders from "@/lib/hooks/useOrders";
 import Order from "@/lib/ui/useable-components/order";
 import { WalletIcon } from "@/lib/ui/useable-components/svg";
 import { ORDER_TYPE } from "@/lib/utils/types";
-import { useKeepAwake } from "expo-keep-awake";
 import { useTranslation } from "react-i18next";
 
 function HomeDeliveredOrdersMain(props: IOrderTabsComponentProps) {
@@ -30,7 +30,7 @@ function HomeDeliveredOrdersMain(props: IOrderTabsComponentProps) {
   const tabBarHeight = useBottomTabBarHeight();
   const { loading, deliveredOrders, refetch, currentTab, setCurrentTab, loadMoreOrders, hasMoreOrders } =
     useOrders();
-  useKeepAwake();
+  useSafeKeepAwake();
 
   // const { loading: mutateLoading } = useAcceptOrder();
 

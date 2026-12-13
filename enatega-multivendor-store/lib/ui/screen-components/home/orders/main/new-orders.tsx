@@ -18,6 +18,7 @@ import SetTimeScreenAndAcceptOrder from "@/lib/ui/useable-components/set-order-a
 import { WalletIcon } from "@/lib/ui/useable-components/svg";
 import { ORDER_TYPE } from "@/lib/utils/types";
 import { Ionicons } from "@expo/vector-icons";
+import useSafeKeepAwake from "@/lib/hooks/useSafeKeepAwake";
 import {
   BottomSheetModal,
   BottomSheetModalProvider,
@@ -26,7 +27,6 @@ import {
 import { useTranslation } from "react-i18next";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import SpinnerComponent from "@/lib/ui/useable-components/spinner";
-import { useKeepAwake } from "expo-keep-awake";
 import { useRouter } from "expo-router";
 import { ROUTES } from "@/lib/utils/constants/routes";
 
@@ -41,7 +41,7 @@ function HomeNewOrdersMain(props: IOrderTabsComponentProps) {
   const tabBarHeight = useBottomTabBarHeight();
   const { loading, activeOrders, refetch, currentTab, setCurrentTab } =
     useOrders();
-  useKeepAwake();
+  useSafeKeepAwake();
 
   // Ref
   const bottomSheetModalRef = useRef<BottomSheetModal>(null);

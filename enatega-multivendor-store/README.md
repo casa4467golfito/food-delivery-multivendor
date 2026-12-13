@@ -22,18 +22,28 @@ npm run android
 
 ### Physical Android device
 
-The store app is not compatible with Expo Go. Install the Enatega development APK, then start Metro from this folder:
+The store app is not compatible with Expo Go. Install the Enatega development APK, then start Metro from this folder. Tunnel mode avoids common Android LAN and firewall connection problems:
 
 ```bash
-npm start -- --dev-client --lan
+npm start -- --dev-client --tunnel --clear --port 8082
 ```
 
-Open the QR code with the installed Enatega app, or enter the `exp://` URL printed by Expo in its development launcher. The phone and computer must be on the same network. If the LAN connection is blocked, try `npx expo start --dev-client --tunnel`.
+Open the QR code with the installed Enatega app, or enter the URL printed by Expo in its development launcher. Keep the Metro terminal open while using the app. Tunnel mode requires internet access on both the phone and computer.
+
+To use the local network instead:
+
+```bash
+npm start -- --dev-client --lan --clear
+```
+
+For LAN mode, put the phone and computer on the same network and allow Node.js through the Windows firewall. If the app reports `LoadBundleFromServerRequestError`, verify the Metro URL is still active and reachable from the phone.
 
 ## Important
 
 - This is not an Expo Go project
 - It uses `expo-dev-client`, so use a custom dev build on a simulator or emulator
+- Keep-awake is best-effort on order screens. If the native module is unavailable, the app logs a warning and continues normally.
+- After changing native dependencies or upgrading the Expo SDK, rebuild and reinstall the development APK before connecting to Metro.
 
 ## Production
 
